@@ -1,4 +1,4 @@
-import {Component} from "@odoo/owl";
+import {Component, useProps} from "@odoo/owl";
 import {SelectCreateDialog} from "@web/views/view_dialogs/select_create_dialog";
 import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
@@ -38,7 +38,7 @@ export async function openTextElementCatalogue({orm, dialog}, params) {
  */
 export class AddTextElementFromCatalogue extends Component {
     static template = "text_element_base.AddTextElementFromCatalogue";
-    static props = {...standardWidgetProps};
+    props = useProps({...standardWidgetProps});
 
     setup() {
         this.orm = useService("orm");

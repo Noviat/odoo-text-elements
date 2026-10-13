@@ -2,10 +2,10 @@
 <templates xml:space="preserve">
     <t t-name="text_element_base.AddTextElementFromCatalogue">
         <button
-            t-if="!props.readonly"
-            type="button"
+            t-if="!this.props.readonly"
             class="btn btn-primary"
-            t-on-click="onClick"
+            type="button"
+            t-on-click="this.onClick"
         >
             <i class="fa fa-plus me-1" />Add from catalogue
         </button>
