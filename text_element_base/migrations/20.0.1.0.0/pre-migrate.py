@@ -7,16 +7,19 @@ from odoo.tools import SQL, sql
 
 _logger = logging.getLogger(__name__)
 
+# Same as legacy_pairs.LEGACY_PAIRS: a pre script runs before the addon is
+# imported, so it must not import it.
 LEGACY_PAIRS = "text_element_legacy_pairs"
 
 
 def _snapshot_legacy_pairs(cr):
     """Copy the rows behind the former stored ``text_element_ids``.
 
-    The field of text.element.abstract becomes computed; the end script turns
-    each copied pair into a document line. Other models may own an unrelated
-    ``text_element_ids``: their tables are copied too but left untouched, and
-    the end script ignores them (only then is the registry complete).
+    The field of text.element.abstract becomes computed; each copied pair is
+    turned into a document line by the post script of the module extending the
+    document (see ``legacy_pairs``), or by the end script of this module.
+    Other models may own an unrelated ``text_element_ids``: their tables are
+    copied too but left untouched, and the end script ignores them.
     """
     cr.execute(
         """
@@ -32,7 +35,7 @@ def _snapshot_legacy_pairs(cr):
     cr.execute(
         SQL(
             """
-            CREATE TABLE IF NOT EXISTS %s (
+            CREATE TABLE %s (
                 model varchar,
                 relation_table varchar,
                 res_id integer,
@@ -42,10 +45,6 @@ def _snapshot_legacy_pairs(cr):
             SQL.identifier(LEGACY_PAIRS),
         )
     )
-    # Odoo commits after each module of an upgrade: when a later module fails,
-    # this script runs again on the next attempt. The source tables are never
-    # modified, so start the copy over.
-    cr.execute(SQL("TRUNCATE %s", SQL.identifier(LEGACY_PAIRS)))
     for model, table, col_record, col_element in rows:
         if not sql.table_exists(cr, table):
             continue
@@ -173,6 +172,9 @@ def _collapse_translations(cr):
 
 def migrate(cr, version):
     if not version:
+        return
+    if sql.column_exists(cr, "text_element_custom", "is_personalized"):
+        # Already converted by 18.0.3.0.0 or 19.0.2.0.0.
         return
     _snapshot_legacy_pairs(cr)
     _drop_former_views(cr)

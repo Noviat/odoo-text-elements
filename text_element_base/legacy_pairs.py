@@ -1,36 +1,22 @@
 # Copyright 2026 Noviat
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+"""Conversion of the former ``text_element_ids`` Many2many into lines.
+
+Called by the migration scripts of this module and of the modules extending a
+document. Odoo commits after each module and does not run the scripts of a
+committed module again: converting a document in the scripts of the module
+extending it keeps the conversion complete when a later module fails and the
+upgrade is started again.
+"""
 
 import logging
 
-from odoo import SUPERUSER_ID, api
 from odoo.tools import SQL, sql
 
 _logger = logging.getLogger(__name__)
 
 LEGACY_PAIRS = "text_element_legacy_pairs"
 BATCH = 1000
-
-
-def _mark_personalized(cr):
-    """Former custom texts copied from the catalogue are personalised lines."""
-    cr.execute(
-        """
-        UPDATE text_element_custom
-           SET is_personalized = TRUE, origin = 'manual'
-         WHERE text_element_id IS NOT NULL
-        """
-    )
-    _logger.info("text_element: %s custom texts marked as personalised", cr.rowcount)
-
-
-def _text_element_models(env):
-    abstract = env.registry["text.element.abstract"]
-    return {
-        name
-        for name, model in env.registry.items()
-        if not model._abstract and issubclass(model, abstract)
-    }
 
 
 def _legacy_pairs(env, model):
@@ -90,48 +76,39 @@ def _create_lines(env, values):
     return skipped
 
 
-def _create_catalogue_lines(env):
+def convert_legacy_pairs(env, model):
+    """Turn the pairs copied by the pre script into lines of ``model``."""
     cr = env.cr
     if not sql.table_exists(cr, LEGACY_PAIRS):
         return
+    values = [
+        {
+            "model": model,
+            "res_id": res_id,
+            "text_element_id": element_id,
+            "origin": "auto" if is_default else "manual",
+        }
+        for res_id, element_id, is_default in _legacy_pairs(env, model)
+    ]
+    skipped = 0
+    for start in range(0, len(values), BATCH):
+        skipped += _create_lines(env, values[start : start + BATCH])
+        env.invalidate_all()
+    _logger.info(
+        "text_element: %s catalogue lines created on %s, %s skipped",
+        len(values) - skipped,
+        model,
+        skipped,
+    )
     cr.execute(
         SQL(
-            "SELECT DISTINCT model, relation_table FROM %s",
+            "DELETE FROM %s WHERE model = %s RETURNING relation_table",
             SQL.identifier(LEGACY_PAIRS),
+            model,
         )
     )
-    targets = _text_element_models(env)
-    for model, relation_table in cr.fetchall():
-        if model not in targets:
-            continue
-        values = [
-            {
-                "model": model,
-                "res_id": res_id,
-                "text_element_id": element_id,
-                "origin": "auto" if is_default else "manual",
-            }
-            for res_id, element_id, is_default in _legacy_pairs(env, model)
-        ]
-        skipped = 0
-        for start in range(0, len(values), BATCH):
-            skipped += _create_lines(env, values[start : start + BATCH])
-            env.invalidate_all()
-        _logger.info(
-            "text_element: %s catalogue lines created on %s, %s skipped",
-            len(values) - skipped,
-            model,
-            skipped,
-        )
-        # The field is computed now; its former table is an orphan.
-        if not env[model]._fields["text_element_ids"].store:
-            cr.execute(SQL("DROP TABLE IF EXISTS %s", SQL.identifier(relation_table)))
-    cr.execute(SQL("DROP TABLE %s", SQL.identifier(LEGACY_PAIRS)))
-
-
-def migrate(cr, version):
-    if not version:
-        return
-    env = api.Environment(cr, SUPERUSER_ID, {})
-    _mark_personalized(cr)
-    _create_catalogue_lines(env)
+    relation_tables = {row[0] for row in cr.fetchall()}
+    # The field is computed now; its former table is an orphan.
+    if not env[model]._fields["text_element_ids"].store:
+        for table in relation_tables:
+            cr.execute(SQL("DROP TABLE IF EXISTS %s", SQL.identifier(table)))
