@@ -9,6 +9,13 @@
 <!-- prettier-ignore-start -->
 
 [//]: # (addons)
+
+Available addons
+----------------
+addon | version | maintainers | summary
+--- | --- | --- | ---
+[text_element_base](text_element_base/) | 20.0.1.0.0 |  | Notices, clauses and messages on PDF documents, no developer needed
+
 [//]: # (end addons)
 
 <!-- prettier-ignore-end -->
