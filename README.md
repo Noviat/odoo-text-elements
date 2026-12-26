@@ -15,7 +15,7 @@ Available addons
 addon | version | maintainers | summary
 --- | --- | --- | ---
 [text_element_accounting](text_element_accounting/) | 20.0.1.0.0 |  | Text elements on invoices and credit notes
-[text_element_base](text_element_base/) | 20.0.1.0.0 |  | Notices, clauses and messages on PDF documents, no developer needed
+[text_element_base](text_element_base/) | 20.0.1.1.0 |  | Notices, clauses and messages on PDF documents, no developer needed
 [text_element_purchase](text_element_purchase/) | 20.0.1.0.0 |  | Text elements on requests for quotation and purchase orders
 [text_element_sale](text_element_sale/) | 20.0.1.0.0 |  | Text elements on quotations and sales orders
 [text_element_stock](text_element_stock/) | 20.0.1.0.0 |  | Text elements on delivery slips
